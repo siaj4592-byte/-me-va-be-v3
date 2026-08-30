@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mẹ & Bé V3</title>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f7f3f1;color:#382f2f}
+.app{max-width:520px;margin:auto;min-height:100vh;background:#fff;padding-bottom:85px}
+.top{padding:18px;background:#f9e8e9;position:sticky;top:0}
+h1{margin:0;font-size:24px}.sub{color:#786a68;font-size:13px;margin-top:4px}
+main{padding:14px}.card{border:1px solid #eee2df;border-radius:18px;padding:15px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{border:1px solid #eee1df;border-radius:15px;padding:12px}
+button{border:0;border-radius:12px;padding:10px 12px;background:#8f6669;color:white;font-weight:700}
+input,select{width:100%;box-sizing:border-box;border:1px solid #dfd4d1;border-radius:12px;padding:10px;margin:5px 0 10px}
+.nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(520px,100%);display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border-top:1px solid #eadfdd;padding:8px}
+.nav button{background:transparent;color:#786a68;padding:5px;font-size:11px}.nav .on{color:#a45f65}
+.item{padding:10px 0;border-top:1px solid #eee}.muted{color:#857673;font-size:13px}.danger{background:#fff0ef;color:#a34141}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+<h1 id="hello">Chào Mẹ 👋</h1>
+<div class="sub">Nhật ký đồng hành cùng mẹ và bé</div>
+</header>
+<main id="main"></main>
+<nav class="nav" id="nav"></nav>
+</div>
+
+<script>
+const KEY='meVaBeV3';
+const DEF={
+phase:'planning',momName:'Mẹ',babyName:'Bé',lmp:'',cycle:28,dueOverride:'',
+babyBirth:'',visits:[],babyLogs:[],bag:[
+{text:'CCCD / giấy tờ tùy thân',done:false},
+{text:'Hồ sơ khám thai',done:false},
+{text:'Quần áo của mẹ',done:false},
+{text:'Đồ sơ sinh cho bé',done:false}
+]};
+let s=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'));
+let page='home';
+
+function save(){localStorage.setItem(KEY,JSON.stringify(s));render()}
+function setv(k,v){s[k]=v;save()}
+function fmt(d){return d?new Date(d+'T12:00:00').toLocaleDateString('vi-VN'):'—'}
+function due(){
+ if(s.dueOverride)return s.dueOverride;
+ if(!s.lmp)return '';
+ let d=new Date(s.lmp+'T12:00:00'); d.setDate(d.getDate()+280);
+ return d.toISOString().slice(0,10)
+}
+function ga(){
+ if(!s.lmp)return null;
+ let n=Math.floor((new Date()-new Date(s.lmp+'T12:00:00'))/86400000);
+ return {w:Math.floor(n/7),d:n%7}
+}
+function fertility(){
+ if(!s.lmp)return null;
+ let o=new Date(s.lmp+'T12:00:00');
+ o.setDate(o.getDate()+(+s.cycle||28)-14);
+ let a=new Date(o);a.setDate(a.getDate()-5);
+ let b=new Date(o);b.setDate(b.getDate()+1);
+ return {o:o.toISOString().slice(0,10),a:a.toISOString().slice(0,10),b:b.toISOString().slice(0,10)}
+}
+function del(arr,i){s[arr].splice(i,1);save()}
+function addVisit(){
+ let d=document.getElementById('vd').value;
+ let n=document.getElementById('vn').value;
+ if(d||n){s.visits.unshift({date:d,note:n});save()}
+}
+function quick(type){
+ let note=prompt(type+' - ghi chú:','')||'';
+ s.babyLogs.unshift({type,note,time:new Date().toISOString()});save()
+}
+
+function home(){
+ let g=ga(),f=fertility();
+ let hero=s.phase==='pregnant'
+ ? `<div class="card"><b>${g?'Tuần '+g.w+' + '+g.d+' ngày':'Chưa có dữ liệu'}</b><div class="muted">Dự sinh: ${fmt(due())}</div></div>`
+ : s.phase==='postpartum'
+ ? `<div class="card"><b>${s.babyName||'Bé'}</b><div class="muted">Theo dõi sau sinh và em bé</div></div>`
+ : `<div class="card"><b>${f?'Rụng trứng dự kiến '+fmt(f.o):'Chuẩn bị mang thai'}</b><div class="muted">${f?'Dễ thụ thai: '+fmt(f.a)+' – '+fmt(f.b):'Nhập kỳ kinh cuối để bắt đầu'}</div></div>`;
+
+ return hero+`
+ <div class="grid">
+ <div class="tile" onclick="page='preg';render()">🌷<b>Chu kỳ & Thai kỳ</b></div>
+ <div class="tile" onclick="page='care';render()">🩺<b>Lịch khám</b></div>
+ <div class="tile" onclick="page='birth';render()">👜<b>Đi sinh</b></div>
+ <div class="tile" onclick="page='baby';render()">🍼<b>Mẹ & Bé</b></div>
+ </div>
+ <div class="card">
+ <b>Giai đoạn hiện tại</b>
+ <select onchange="setv('phase',this.value)">
+ <option value="planning" ${s.phase==='planning'?'selected':''}>Chuẩn bị mang thai</option>
+ <option value="pregnant" ${s.phase==='pregnant'?'selected':''}>Đang mang thai</option>
+ <option value="postpartum" ${s.phase==='postpartum'?'selected':''}>Sau sinh</option>
+ </select>
+ <label>Tên mẹ</label><input value="${s.momName}" onchange="setv('momName',this.value)">
+ <label>Tên bé</label><input value="${s.babyName}" onchange="setv('babyName',this.value)">
+ </div>`;
+}
+function preg(){
+ let g=ga(),f=fertility();
+ return `<div class="card">
+ <b>Chu kỳ & dự sinh</b>
+ <label>Ngày đầu kỳ kinh cuối</label>
+ <input type="date" value="${s.lmp}" onchange="setv('lmp',this.value)">
+ <label>Độ dài chu kỳ</label>
+ <input type="number" value="${s.cycle}" onchange="setv('cycle',this.value)">
+ ${f?`<div class="muted">Rụng trứng dự kiến: ${fmt(f.o)}<br>Dễ thụ thai: ${fmt(f.a)} – ${fmt(f.b)}</div>`:''}
+ </div>
+ <div class="card">
+ <b>Thai kỳ</b>
+ <p>${g?g.w+' tuần '+g.d+' ngày':'Chưa tính tuần thai'}</p>
+ <p>Dự sinh: ${fmt(due())}</p>
+ <label>Ngày dự sinh bác sĩ điều chỉnh</label>
+ <input type="date" value="${s.dueOverride}" onchange="setv('dueOverride',this.value)">
+ </div>`;
+}
+function care(){
+ return `<div class="card">
+ <b>Lịch khám</b>
+ <input type="date" id="vd">
+ <input id="vn" placeholder="Bệnh viện / nội dung khám">
+ <button onclick="addVisit()">+ Thêm lịch</button>
+ ${s.visits.map((x,i)=>`<div class="item"><b>${fmt(x.date)}</b><div>${x.note||''}</div><button class="danger" onclick="del('visits',${i})">Xóa</button></div>`).join('')}
+ </div>`;
+}
+function birth(){
+ return `<div class="card"><b>Checklist đi sinh</b>
+ ${s.bag.map((x,i)=>`<div class="item"><input style="width:auto" type="checkbox" ${x.done?'checked':''} onchange="s.bag[${i}].done=this.checked;save()"> ${x.text}</div>`).join('')}
+ </div>`;
+}
+function baby(){
+ return `<div class="card">
+ <b>Hoạt động của bé</b><br><br>
+ <button onclick="quick('Bú')">🍼 Bú</button>
+ <button onclick="quick('Ngủ')">🌙 Ngủ</button>
+ <button onclick="quick('Thay tã')">🧷 Thay tã</button>
+ <button onclick="quick('Hút sữa')">🥛 Hút sữa</button>
+ ${s.babyLogs.map((x,i)=>`<div class="item"><b>${x.type}</b> ${x.note||''}<div class="muted">${new Date(x.time).toLocaleString('vi-VN')}</div><button class="danger" onclick="del('babyLogs',${i})">Xóa</button></div>`).join('')}
+ </div>`;
+}
+function render(){
+ hello.textContent='Chào '+(s.momName||'Mẹ')+' 👋';
+ main.innerHTML=page==='home'?home():page==='preg'?preg():page==='care'?care():page==='birth'?birth():baby();
+ nav.innerHTML=[['home','Trang chủ'],['preg','Thai kỳ'],['care','Lịch khám'],['birth','Đi sinh'],['baby','Mẹ & Bé']]
+ .map(x=>`<button class="${page===x[0]?'on':''}" onclick="page='${x[0]}';render()">${x[1]}</button>`).join('');
+}
+render();
+</script>
+</body>
+</html>
